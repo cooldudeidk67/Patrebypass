@@ -3,167 +3,123 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Paywall Bypass for Quest</title>
+    <title>Patreon Reader with Media</title>
     <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #1a1a1a;
-            color: #e0e0e0;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+        body { font-family: sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; background: #0098f7; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0076c9; }
+        #content { margin-top: 20px; line-height: 1.6; }
+        .error { color: red; margin-top: 10px; }
+        
+        /* Styles for images and downloads */
+        .post-image { max-width: 100%; height: auto; display: block; margin: 10px 0; border-radius: 4px; }
+        .download-link { 
+            display: inline-block; 
+            padding: 8px 12px; 
+            background: #eee; 
+            text-decoration: none; 
+            color: #333; 
+            margin: 5px 0; 
+            border-radius: 4px; 
+            border: 1px solid #ccc; 
+            font-size: 14px;
         }
-        .container {
-            width: 100%;
-            max-width: 800px;
-        }
-        h1 {
-            text-align: center;
-            color: #fff;
-        }
-        .input-group {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-        input[type="text"] {
-            flex: 1;
-            padding: 15px;
-            border-radius: 8px;
-            border: 1px solid #444;
-            background-color: #2a2a2a;
-            color: #fff;
-            font-size: 16px;
-        }
-        button {
-            padding: 15px 25px;
-            border-radius: 8px;
-            border: none;
-            background-color: #007bff;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        button:hover {
-            background-color: #0056b3;
-        }
-        button:disabled {
-            background-color: #555;
-            cursor: not-allowed;
-        }
-        #output {
-            background-color: #2a2a2a;
-            padding: 20px;
-            border-radius: 8px;
-            line-height: 1.6;
-            font-size: 18px;
-            white-space: pre-wrap;
-            min-height: 200px;
-        }
-        .error {
-            color: #ff6b6b;
-        }
-        .loading {
-            color: #ffd700;
-        }
+        .download-link:hover { background: #ddd; }
+        .file-icon { margin-right: 5px; font-weight: bold; }
     </style>
 </head>
 <body>
-
-<div class="container">
-    <h1>Quest Paywall Bypass</h1>
-    <div class="input-group">
-        <input type="text" id="urlInput" placeholder="Paste article URL here..." />
-        <button id="fetchBtn" onclick="fetchArticle()">Fetch</button>
+    <div class="container">
+        <h1>Patreon Reader (with Media)</h1>
+        <input type="text" id="url" placeholder="Paste Patreon Post URL here...">
+        <button onclick="fetchPost()">Read Post</button>
+        <div id="content"></div>
+        <div id="error" class="error"></div>
     </div>
-    <div id="output">Result will appear here...</div>
-</div>
 
-<script>
-async function fetchArticle() {
-    const url = document.getElementById('urlInput').value;
-    const output = document.getElementById('output');
-    const btn = document.getElementById('fetchBtn');
+    <script>
+        async function fetchPost() {
+            const urlInput = document.getElementById('url').value;
+            const contentDiv = document.getElementById('content');
+            const errorDiv = document.getElementById('error');
+            
+            // Extract post ID from URL
+            const match = urlInput.match(/posts\/(\d+)/);
+            if (!match) {
+                errorDiv.innerText = "Could not find Post ID in URL.";
+                return;
+            }
+            
+            const postId = match[1];
+            
+            contentDiv.innerText = "Loading...";
+            errorDiv.innerText = "";
 
-    if (!url) {
-        output.innerHTML = '<span class="error">Please enter a URL.</span>';
-        return;
-    }
+            // Try to fetch via Patreon's oembed API
+            const apiUrl = `https://www.patreon.com/api/oembed?url=https://www.patreon.com/posts/${postId}`;
+            
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                if (data && data.html) {
+                    // Parse the HTML to extract images and links
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = data.html;
+                    
+                    // Clear previous content
+                    contentDiv.innerHTML = '';
+                    
+                    // Add the main text
+                    contentDiv.innerHTML += tempDiv.innerHTML;
+                    
+                    // Look for images in the HTML
+                    const images = tempDiv.querySelectorAll('img');
+                    images.forEach(img => {
+                        img.classList.add('post-image');
+                        contentDiv.appendChild(img);
+                    });
+                    
+                    // Look for download links (PDFs, Zips, APKs, Images)
+                    // We check for common extension patterns
+                    const links = tempDiv.querySelectorAll('a[href*=".pdf"], a[href*=".zip"], a[href*=".apk"], a[href*=".jpg"], a[href*=".png"]');
+                    
+                    links.forEach(link => {
+                        const href = link.href.toLowerCase();
+                        let fileName = "Download";
+                        
+                        // Determine file type for labeling
+                        if (href.endsWith('.pdf')) {
+                            fileName = "PDF Document";
+                        } else if (href.endsWith('.zip')) {
+                            fileName = "ZIP Archive";
+                        } else if (href.endsWith('.apk')) {
+                            fileName = "Android App (APK)";
+                        } else if (href.endsWith('.jpg') || href.endsWith('.png')) {
+                            fileName = "Image File";
+                        } else {
+                            // Fallback for other extensions
+                            fileName = "File Download";
+                        }
 
-    output.innerHTML = '<span class="loading">Fetching and cleaning...</span>';
-    btn.disabled = true;
+                        const btn = document.createElement('a');
+                        btn.href = link.href;
+                        btn.target = "_blank"; // Open in new tab to trigger download
+                        btn.className = 'download-link';
+                        btn.innerText = fileName;
+                        contentDiv.appendChild(btn);
+                    });
 
-    try {
-        // We use a CORS proxy to bypass browser security restrictions
-        // using allorigins.win as a public proxy
-        
-    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-    
-        const response = await fetch(proxyUrl);
-        if (!response.ok) throw new Error('Network response was not ok');
-        
-        const data = await response.json();
-        const html = data.contents;
-
-        // Parse the HTML
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-
-        // Strategy 1: Try to find common article containers
-        let content = null;
-        const selectors = [
-            'article', 
-            '.article-body', 
-            '.post-content', 
-            '.entry-content', 
-            '.story-body', 
-            '.article__body',
-            '.content-area'
-        ];
-
-        for (let selector of selectors) {
-            content = doc.querySelector(selector);
-            if (content) break;
+                } else {
+                    contentDiv.innerText = "No content found.";
+                }
+            } catch (err) {
+                contentDiv.innerText = "Error fetching post.";
+                console.error(err);
+            }
         }
-
-        // Strategy 2: If no specific container found, try to get the main text body
-        if (!content) {
-            content = doc.body;
-        }
-
-        // Strategy 3: Remove common paywall overlay elements
-        // This targets common classes used by paywall providers like PaywallJS, etc.
-        const paywallSelectors = [
-            '.paywall', '.gate', '.overlay', '.blur', '.subscription-modal',
-            '[class*="paywall"]', '[class*="gate"]', '[class*="overlay"]'
-        ];
-        
-        // Note: Since we are parsing a string, we need to remove these from the parsed DOM
-        // before extracting text.
-        paywallSelectors.forEach(sel => {
-            const elements = doc.querySelectorAll(sel);
-            elements.forEach(el => el.remove());
-        });
-
-        // Extract text
-        let text = content.innerText || content.textContent;
-        
-        // Clean up excessive whitespace
-        text = text.replace(/\s+/g, ' ').trim();
-
-        output.textContent = text;
-
-    } catch (error) {
-        console.error(error);
-        output.innerHTML = `<span class="error">Error: ${error.message}. <br>Try a different site or check the URL.</span>`;
-    } finally {
-        btn.disabled = false;
-    }
-}
-</script>
-
+    </script>
 </body>
 </html>
