@@ -99,8 +99,9 @@ async function fetchArticle() {
     try {
         // We use a CORS proxy to bypass browser security restrictions
         // using allorigins.win as a public proxy
-        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
         
+    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+    
         const response = await fetch(proxyUrl);
         if (!response.ok) throw new Error('Network response was not ok');
         
